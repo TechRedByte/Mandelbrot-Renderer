@@ -1,4 +1,4 @@
-#include <expected>
+#include <stdexcept>
 #include <cstdint>
 #include <format>
 #include <vector>
@@ -12,7 +12,6 @@
 #include "gui/gui.hpp"
 #include "core/renderer.hpp"
 
-#include "error.hpp"
 #include "logger.hpp"
 #include "core/renderer.hpp"
 
@@ -31,68 +30,25 @@ public:
     SDL_Window *window = nullptr;
     SDL_Renderer *renderer = nullptr;
 
-    std::expected<void, Error> init() {
+    Sdl3() {
         if (!SDL_Init(SDL_INIT_VIDEO)) {
-            return std::unexpected(Error(std::format("Error: SDL_Init(): {}", SDL_GetError())));
+            throw std::runtime_error(std::format("Error: SDL_Init(): {}", SDL_GetError()));
         }
 
         window = SDL_CreateWindow("Mandelbrot Renderer", default_width, default_height, SDL_WINDOW_RESIZABLE);
         if (window == nullptr) {
-            return std::unexpected(Error(std::format("Error: SDL_CreateWindow: {}", SDL_GetError())));
+            throw std::runtime_error(std::format("Error: SDL_CreateWindow: {}", SDL_GetError()));
         }
 
         renderer = SDL_CreateRenderer(window, nullptr);
         if (renderer == nullptr) {
-            return std::unexpected(Error(std::format("Error: SDL_CreateRenderer: {}", SDL_GetError())));
+            throw std::runtime_error(std::format("Error: SDL_CreateRenderer: {}", SDL_GetError()));
         }
 
         texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, default_width, default_height);
         if (texture == nullptr) {
-            return std::unexpected(Error(std::format("Error: SDL_CreateTexture: {}", SDL_GetError())));
+            throw std::runtime_error(std::format("Error: SDL_CreateTexture: {}", SDL_GetError()));
         }
-
-        return {};
-    }
-
-    std::expected<void, Error> update_texture(const std::vector<Rgb8>& image, unsigned int width, unsigned int height) {
-        if (image.size() != width * height) {
-            return std::unexpected(Error(std::format(
-                "Error: update_texture: image size ({}) and provided image dimensions (width: {}, height: {}) don't match.",
-                image.size(),
-                width, height
-            )));
-        }
-
-        if (width != texture_width || height != texture_height) {
-            SDL_DestroyTexture(texture);
-            texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, width, height);
-            if (texture == nullptr) {
-                return std::unexpected(Error(std::format("Error: SDL_CreateTexture: {}", SDL_GetError())));
-            }
-
-            texture_width = width;
-            texture_height = height;
-        }
-
-        if (!SDL_UpdateTexture(texture, nullptr, image.data(), texture_width * sizeof(Rgb8))) {
-            return std::unexpected(Error(std::format("Error: SDL_UpdateTexture: {}", SDL_GetError())));
-        };
-        
-        return {};
-    }
-
-    std::expected<void, Error> render_texture() {
-        if (!SDL_RenderTexture(renderer, texture, nullptr, nullptr)) {
-            return std::unexpected(Error(std::format("Error: SDL_RenderTexture: {}", SDL_GetError())));
-        }
-        return {};
-    }
-
-    std::expected<void, Error> render_present() {
-        if (!SDL_RenderPresent(renderer)) {
-            return std::unexpected(Error(std::format("Error: SDL_RenderPresent: {}", SDL_GetError())));
-        }
-        return {};
     }
 
     ~Sdl3() {
@@ -100,23 +56,64 @@ public:
         SDL_DestroyWindow(window);
         SDL_Quit();
     }
+
+    void update_texture(const std::vector<Rgb8>& image, unsigned int width, unsigned int height) {
+        if (image.size() != width * height) {
+            throw std::out_of_range(std::format(
+                "Error: update_texture: image size ({}) and provided image dimensions (width: {}, height: {}) don't match.",
+                image.size(),
+                width, height
+            ));
+        }
+
+        if (width != texture_width || height != texture_height) {
+            SDL_DestroyTexture(texture);
+            texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, width, height);
+            if (texture == nullptr) {
+                throw std::runtime_error(std::format("Error: SDL_CreateTexture: {}", SDL_GetError()));
+            }
+
+            texture_width = width;
+            texture_height = height;
+        }
+
+        if (!SDL_UpdateTexture(texture, nullptr, image.data(), texture_width * sizeof(Rgb8))) {
+            throw std::runtime_error(std::format("Error: SDL_UpdateTexture: {}", SDL_GetError()));
+        };
+    }
+
+    void render_texture() {
+        if (!SDL_RenderTexture(renderer, texture, nullptr, nullptr)) {
+            throw std::runtime_error(std::format("Error: SDL_RenderTexture: {}", SDL_GetError()));
+        }
+    }
+
+    void render_present() {
+        if (!SDL_RenderPresent(renderer)) {
+            throw std::runtime_error(std::format("Error: SDL_RenderPresent: {}", SDL_GetError()));
+        }
+    }
 };
 
 class ImGuiInterface {
 public:
-    std::expected<void, Error> init(const Sdl3& sdl3) {
+    ImGuiInterface(const Sdl3& sdl3) {
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
 
         if (!ImGui_ImplSDL3_InitForSDLRenderer(sdl3.window, sdl3.renderer)) {
-            return std::unexpected(Error(std::format("Error: ImGui_ImplSDL3_InitForSDLRenderer")));
+            throw std::runtime_error(std::format("Error: ImGui_ImplSDL3_InitForSDLRenderer"));
         }
 
         if (!ImGui_ImplSDLRenderer3_Init(sdl3.renderer)) {
-            return std::unexpected(Error(std::format("Error: ImGui_ImplSDLRenderer3_Init")));
+            throw std::runtime_error(std::format("Error: ImGui_ImplSDLRenderer3_Init"));
         }
+    }
 
-        return {};
+    ~ImGuiInterface() {
+        ImGui_ImplSDLRenderer3_Shutdown();
+        ImGui_ImplSDL3_Shutdown();
+        ImGui::DestroyContext();
     }
 
     void build_gui() {
@@ -133,12 +130,6 @@ public:
 
     void render_gui(Sdl3& sdl3) {
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), sdl3.renderer);
-    }
-
-    ~ImGuiInterface() {
-        ImGui_ImplSDLRenderer3_Shutdown();
-        ImGui_ImplSDL3_Shutdown();
-        ImGui::DestroyContext();
     }
 };
 
@@ -158,17 +149,9 @@ void process_events(Sdl3& sdl3) {
 int gui_main() {
     // Init SDL3
     Sdl3 sdl3;
-    if (auto result = sdl3.init(); !result) {
-        log(result.error().message);
-        return 1;
-    }
 
     // Init Dear ImGui
-    ImGuiInterface imgui;
-    if (auto result = imgui.init(sdl3); !result) {
-        log(result.error().message);
-        return 1;
-    }
+    ImGuiInterface imgui(sdl3);
 
     // Create initial image
     IterationSettings iteration_settings;
@@ -182,16 +165,13 @@ int gui_main() {
     std::vector<IterationData> iteration_data = calculate_iterations(iteration_settings);
 
     ColorSettings color_settings;
-    color_settings.density = 10;
+    color_settings.density = 100;
     color_settings.rotation = 0.0;
-    color_settings.smooth = false;
+    color_settings.smooth = true;
 
     std::vector<Rgb8> image = colorize(iteration_data, color_settings);
 
-    if (auto result = sdl3.update_texture(image, 800, 600); !result) {
-        log(result.error().message);
-        return 1;
-    }
+    sdl3.update_texture(image, 800, 600);
 
     // Main application loop
     while (running) {
@@ -200,17 +180,10 @@ int gui_main() {
         imgui.build_gui();
 
         // Render image then gui
-        if (auto result = sdl3.render_texture(); !result) {
-            log(result.error().message);
-            return 1;
-        }
+        sdl3.render_texture();
         imgui.render_gui(sdl3);
 
-        if (auto result = sdl3.render_present(); !result) {
-            log(result.error().message);
-            return 1;
-        }
+        sdl3.render_present();
     }
-
     return 0;
 }
