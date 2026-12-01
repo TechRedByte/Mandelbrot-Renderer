@@ -1,4 +1,5 @@
 #include <expected>
+#include <cstdint>
 #include <format>
 #include <vector>
 
@@ -9,9 +10,14 @@
 #include <SDL3/SDL.h>
 
 #include "gui/gui.hpp"
+#include "core/renderer.hpp"
 
-#include "global.hpp"
+#include "error.hpp"
 #include "logger.hpp"
+#include "core/renderer.hpp"
+
+constexpr std::size_t default_width = 800;
+constexpr std::size_t default_height = 600;
 
 bool running = true;
 
@@ -48,7 +54,7 @@ public:
         return {};
     }
 
-    std::expected<void, Error> update_texture(const std::vector<Pixel>& image, unsigned int width, unsigned int height) {
+    std::expected<void, Error> update_texture(const std::vector<Rgb8>& image, unsigned int width, unsigned int height) {
         if (image.size() != width * height) {
             return std::unexpected(Error(std::format(
                 "Error: update_texture: image size ({}) and provided image dimensions (width: {}, height: {}) don't match.",
@@ -68,7 +74,7 @@ public:
             texture_height = height;
         }
 
-        if (!SDL_UpdateTexture(texture, nullptr, image.data(), texture_width * sizeof(Pixel))) {
+        if (!SDL_UpdateTexture(texture, nullptr, image.data(), texture_width * sizeof(Rgb8))) {
             return std::unexpected(Error(std::format("Error: SDL_UpdateTexture: {}", SDL_GetError())));
         };
         
@@ -141,7 +147,7 @@ void process_events(Sdl3& sdl3) {
     while (SDL_PollEvent(&event)) {
         ImGui_ImplSDL3_ProcessEvent(&event);
 
-        //Quit requested
+        // Quit requested
         if (event.type == SDL_EVENT_QUIT)
             running = false;
         if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(sdl3.window))
@@ -150,39 +156,50 @@ void process_events(Sdl3& sdl3) {
 }
 
 int gui_main() {
-    //Init SDL3
+    // Init SDL3
     Sdl3 sdl3;
     if (auto result = sdl3.init(); !result) {
         log(result.error().message);
         return 1;
     }
 
-    //Init Dear ImGui
+    // Init Dear ImGui
     ImGuiInterface imgui;
     if (auto result = imgui.init(sdl3); !result) {
         log(result.error().message);
         return 1;
     }
 
-    //Create placeholder image
-    std::vector<Pixel> image(800 * 600);
-    for (std::size_t i = 0; i < image.size(); i++) {
-        image[i].r = 77;
-        image[i].g = 238;
-        image[i].b = 234;
-    }
+    // Create initial image
+    IterationSettings iteration_settings;
+    iteration_settings.width = default_width;
+    iteration_settings.height = default_height;
+    iteration_settings.center_x = -0.75;
+    iteration_settings.center_y = 0.0;
+    iteration_settings.max_iterations = 1000;
+    iteration_settings.scale = 0.004;
+
+    std::vector<IterationData> iteration_data = calculate_iterations(iteration_settings);
+
+    ColorSettings color_settings;
+    color_settings.density = 10;
+    color_settings.rotation = 0.0;
+    color_settings.smooth = false;
+
+    std::vector<Rgb8> image = colorize(iteration_data, color_settings);
+
     if (auto result = sdl3.update_texture(image, 800, 600); !result) {
         log(result.error().message);
         return 1;
     }
 
-    //Main application loop
+    // Main application loop
     while (running) {
         process_events(sdl3);
 
         imgui.build_gui();
 
-        //Render image then gui
+        // Render image then gui
         if (auto result = sdl3.render_texture(); !result) {
             log(result.error().message);
             return 1;
