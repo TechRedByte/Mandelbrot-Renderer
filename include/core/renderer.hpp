@@ -18,6 +18,15 @@ struct IterationSettings {
     double center_y;
     double scale;
     unsigned int max_iterations;
+
+    bool operator==(IterationSettings other) {
+        return width == other.width &&
+            height == other.height &&
+            center_x == other.center_x &&
+            center_y == other.center_y &&
+            scale == other.scale &&
+            max_iterations == other.max_iterations;
+    }
 };
 
 struct ColorSettings {

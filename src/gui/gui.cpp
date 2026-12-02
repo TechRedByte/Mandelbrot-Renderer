@@ -1,4 +1,5 @@
 #include <stdexcept>
+#include <optional>
 #include <cstdint>
 #include <format>
 #include <vector>
@@ -10,19 +11,17 @@
 #include <SDL3/SDL.h>
 
 #include "gui/gui.hpp"
-#include "core/renderer.hpp"
 
-#include "logger.hpp"
-#include "core/renderer.hpp"
+#include "core/render_manager.hpp"
 
-constexpr std::size_t default_width = 800;
-constexpr std::size_t default_height = 600;
+constexpr std::size_t width = 800;
+constexpr std::size_t height = 600;
 
 bool running = true;
 
 class Sdl3 {
-    std::size_t texture_width = default_width;
-    std::size_t texture_height = default_height;
+    std::size_t texture_width = width;
+    std::size_t texture_height = height;
 
     SDL_Texture *texture = nullptr;
 
@@ -35,7 +34,7 @@ public:
             throw std::runtime_error(std::format("Error: SDL_Init(): {}", SDL_GetError()));
         }
 
-        window = SDL_CreateWindow("Mandelbrot Renderer", default_width, default_height, SDL_WINDOW_RESIZABLE);
+        window = SDL_CreateWindow("Mandelbrot Renderer", width, height, SDL_WINDOW_RESIZABLE);
         if (window == nullptr) {
             throw std::runtime_error(std::format("Error: SDL_CreateWindow: {}", SDL_GetError()));
         }
@@ -45,7 +44,7 @@ public:
             throw std::runtime_error(std::format("Error: SDL_CreateRenderer: {}", SDL_GetError()));
         }
 
-        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, default_width, default_height);
+        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, width, height);
         if (texture == nullptr) {
             throw std::runtime_error(std::format("Error: SDL_CreateTexture: {}", SDL_GetError()));
         }
@@ -147,35 +146,40 @@ void process_events(Sdl3& sdl3) {
 }
 
 int gui_main() {
-    // Init SDL3
     Sdl3 sdl3;
-
-    // Init Dear ImGui
     ImGuiInterface imgui(sdl3);
+    RenderManager render_manager;
 
-    // Create initial image
+    // Create blank image
+    std::vector<Rgb8> image(width * height, {0, 0, 0});
+
+    sdl3.update_texture(image, 800, 600);
+
+    // Initial image settings
     IterationSettings iteration_settings;
-    iteration_settings.width = default_width;
-    iteration_settings.height = default_height;
+    iteration_settings.width = width;
+    iteration_settings.height = height;
     iteration_settings.center_x = -0.75;
     iteration_settings.center_y = 0.0;
     iteration_settings.max_iterations = 1000;
     iteration_settings.scale = 0.004;
-
-    std::vector<IterationData> iteration_data = calculate_iterations(iteration_settings);
 
     ColorSettings color_settings;
     color_settings.density = 100;
     color_settings.rotation = 0.0;
     color_settings.smooth = true;
 
-    std::vector<Rgb8> image = colorize(iteration_data, color_settings);
-
-    sdl3.update_texture(image, 800, 600);
+    render_manager.submit_job(iteration_settings, color_settings);
 
     // Main application loop
     while (running) {
         process_events(sdl3);
+
+        std::optional<std::vector<Rgb8>> result = render_manager.request_result();
+        if (result.has_value()) {
+            image = std::move(*result);
+            sdl3.update_texture(image, width, height);
+        }
 
         imgui.build_gui();
 

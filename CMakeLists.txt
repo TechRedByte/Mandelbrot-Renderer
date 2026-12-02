@@ -21,6 +21,7 @@ add_executable(mandelbrot
     src/logger.cpp
     src/gui/gui.cpp
     src/core/renderer.cpp
+    src/core/render_manager.cpp
 )
 
 target_include_directories(mandelbrot PRIVATE
