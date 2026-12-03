@@ -10,8 +10,6 @@
 #include "core/renderer.hpp"
 
 class RenderManager {
-    std::jthread thread;
-
     struct RenderJob {
         IterationSettings iteration_settings;
         ColorSettings color_settings;
@@ -46,6 +44,7 @@ class RenderManager {
 
     void manager_main_thread(std::stop_token stop_token);
 
+    std::jthread thread;
 public:
     RenderManager();
     void submit_job(const IterationSettings& iteration_settings, const ColorSettings& color_settings);
