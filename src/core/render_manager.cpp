@@ -40,11 +40,11 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
         if (priority) {
             if (priority_cache.valid && current_task.iteration_settings == priority_cache.iteration_settings) {
                 iteration_data = priority_cache.iteration_data;
-                render_progress.store(1.0f);
+                render_progress.store(1.0f, std::memory_order_relaxed);
             } else {
-                render_progress.store(0.0f);
+                render_progress.store(0.0f, std::memory_order_relaxed);
                 iteration_data = calculate_iterations(current_task.iteration_settings, &render_progress);
-                render_progress.store(1.0f);
+                render_progress.store(1.0f, std::memory_order_relaxed);
 
                 priority_cache.iteration_settings = current_task.iteration_settings;
                 priority_cache.iteration_data = iteration_data;
@@ -53,11 +53,11 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
         } else {
             if (queue_cache.valid && current_task.iteration_settings == queue_cache.iteration_settings) {
                 iteration_data = queue_cache.iteration_data;
-                render_progress.store(1.0f);
+                render_progress.store(1.0f, std::memory_order_relaxed);
             } else {
-                render_progress.store(0.0f);
+                render_progress.store(0.0f, std::memory_order_relaxed);
                 iteration_data = calculate_iterations(current_task.iteration_settings, &render_progress);
-                render_progress.store(1.0f);
+                render_progress.store(1.0f, std::memory_order_relaxed);
 
                 queue_cache.iteration_settings = current_task.iteration_settings;
                 queue_cache.iteration_data = iteration_data;
@@ -140,7 +140,7 @@ std::optional<RenderManager::Result> RenderManager::queue_return_result() {
 
 std::optional<float> RenderManager::return_render_progress() {
     if (rendering) {
-        return render_progress.load();
+        return render_progress.load(std::memory_order_relaxed);
     } else {
         return {};
     }

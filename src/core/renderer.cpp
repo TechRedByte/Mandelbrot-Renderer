@@ -14,12 +14,12 @@ const std::vector<Rgb8> GRAY_SCALE {
 std::vector<IterationData> calculate_iterations(const IterationSettings& iteration_settings, std::atomic<float>* progress) {
     std::atomic<float> dummy_progress;
     std::atomic<float>& actual_progress = progress ? *progress : dummy_progress;
-    actual_progress.store(0.0f);
+    actual_progress.store(0.0f, std::memory_order_relaxed);
 
     std::vector<IterationData> iteration_data(iteration_settings.width * iteration_settings.height);
 
     for (std::size_t yi = 0; yi < iteration_settings.height; yi++) {
-        actual_progress.store(static_cast<float>(yi + 1) / iteration_settings.height);
+        actual_progress.store((static_cast<float>(yi + 1) / iteration_settings.height), std::memory_order_relaxed);
         for (std::size_t xi = 0; xi < iteration_settings.width; xi++) {
             IterationData& current_pixel = iteration_data[yi * iteration_settings.width + xi];
 
