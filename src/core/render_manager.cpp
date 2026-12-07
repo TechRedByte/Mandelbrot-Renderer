@@ -1,5 +1,6 @@
 #include <condition_variable>
 #include <optional>
+#include <atomic>
 #include <thread>
 #include <vector>
 
@@ -11,62 +12,136 @@ RenderManager::RenderManager() : thread([this](std::stop_token stop_token) {mana
 
 void RenderManager::manager_main_thread(std::stop_token stop_token) {
     while (!stop_token.stop_requested()) {
+        RenderTask current_task;
+        bool priority;
+        std::vector<IterationData> iteration_data;
         {
-            std::unique_lock<std::mutex> lock(requested_job_mutex);
+            std::unique_lock<std::mutex> lock(task_mutex);
 
-            bool has_job = start_processing.wait(lock, stop_token, [this] {
-                return requested_job.has_value();
+            bool has_task = start_processing.wait(lock, stop_token, [this] {
+                return priority_task.has_value() || !queue_tasks.empty();
             });
 
-            if (!has_job) {
+            if (!has_task) {
                 break;
             }
 
-            result_ready.store(false);
-            current_job = std::move(*requested_job);
-            requested_job.reset();
+            if (priority_task.has_value()) {
+                current_task = std::move(*priority_task);
+                priority_task.reset();
+                priority = true;
+            } else {
+                current_task = std::move(queue_tasks.front());
+                queue_tasks.pop_front();
+                priority = false;
+            }
         }
+        rendering.store(true);
+        if (priority) {
+            if (priority_cache.valid && current_task.iteration_settings == priority_cache.iteration_settings) {
+                iteration_data = priority_cache.iteration_data;
+                render_progress.store(1.0f);
+            } else {
+                render_progress.store(0.0f);
+                iteration_data = calculate_iterations(current_task.iteration_settings, &render_progress);
+                render_progress.store(1.0f);
 
-        if (cached_job && cached_job->iteration_settings == current_job.iteration_settings) {
-            current_job.iterating_progress = 1.0f;
-            current_job.iteration_data = cached_job->iteration_data;
+                priority_cache.iteration_settings = current_task.iteration_settings;
+                priority_cache.iteration_data = iteration_data;
+                priority_cache.valid = true;
+            }
         } else {
-            cached_job.reset();
-            cached_job.emplace();
+            if (queue_cache.valid && current_task.iteration_settings == queue_cache.iteration_settings) {
+                iteration_data = queue_cache.iteration_data;
+                render_progress.store(1.0f);
+            } else {
+                render_progress.store(0.0f);
+                iteration_data = calculate_iterations(current_task.iteration_settings, &render_progress);
+                render_progress.store(1.0f);
 
-            current_job.iteration_data = calculate_iterations(current_job.iteration_settings, &current_job.iterating_progress);
-            cached_job->iteration_settings = current_job.iteration_settings;
-            cached_job->iteration_data = current_job.iteration_data;
+                queue_cache.iteration_settings = current_task.iteration_settings;
+                queue_cache.iteration_data = iteration_data;
+                queue_cache.valid = true;
+            }
         }
+        std::vector<Rgb8> image = colorize(iteration_data, current_task.color_settings);
+        if (priority) {
+            std::lock_guard<std::mutex> lock(priority_result_mutex);
 
-        current_job.image = colorize(current_job.iteration_data, current_job.color_settings);
+            priority_result.emplace(
+                current_task.iteration_settings,
+                current_task.color_settings,
+                std::move(image)
+            );
+        } else {
+            std::lock_guard<std::mutex> lock(queue_result_mutex);
 
-        result_ready.store(true);
-
+            queue_results.emplace_back(
+                current_task.iteration_settings,
+                current_task.color_settings,
+                std::move(image)
+            );
+        }
+        rendering.store(false);
     }
 }
 
-void RenderManager::submit_job(const IterationSettings& iteration_settings, const ColorSettings& color_settings) {
+void RenderManager::priority_submit_task(const IterationSettings& iteration_settings, const ColorSettings& color_settings) {
     {
-        std::lock_guard<std::mutex> lock(requested_job_mutex);
+        std::lock_guard<std::mutex> lock(task_mutex);
 
-        requested_job.emplace();
-
-        requested_job->iteration_settings = iteration_settings;
-        requested_job->color_settings = color_settings;
+        priority_task.emplace();
+        priority_task->iteration_settings = iteration_settings;
+        priority_task->color_settings = color_settings;
     }
 
     start_processing.notify_one();
 }
 
-std::optional<std::vector<Rgb8>> RenderManager::request_result() {
-    if (result_ready.load()) {
-        return current_job.image;
+std::optional<RenderManager::Result> RenderManager::priority_return_result() {
+    std::lock_guard<std::mutex> lock(priority_result_mutex);
+
+    if (priority_result.has_value()) {
+        Result temp_result = std::move(*priority_result);
+        priority_result.reset();
+        return temp_result;
     } else {
-        return std::nullopt;
+        return {};
     }
 }
 
-double RenderManager::request_progress() {
-    return current_job.iterating_progress.load();
+void RenderManager::queue_submit_task(const IterationSettings& iteration_settings, const ColorSettings& color_settings) {
+    {
+        std::lock_guard<std::mutex> lock(task_mutex);
+
+        queue_tasks.emplace_back(iteration_settings, color_settings);
+    }
+
+    start_processing.notify_one();
+}
+
+bool RenderManager::queue_result_available() {
+    std::lock_guard<std::mutex> lock(queue_result_mutex);
+
+    return !queue_results.empty();
+}
+
+std::optional<RenderManager::Result> RenderManager::queue_return_result() {
+    std::lock_guard<std::mutex> lock(queue_result_mutex);
+
+    if (!queue_results.empty()) {
+        Result temp_result = std::move(queue_results.front());
+        queue_results.pop_front();
+        return temp_result;
+    } else {
+        return {};
+    }
+}
+
+std::optional<float> RenderManager::return_render_progress() {
+    if (rendering) {
+        return render_progress.load();
+    } else {
+        return {};
+    }
 }

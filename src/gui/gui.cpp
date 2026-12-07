@@ -115,13 +115,18 @@ public:
         ImGui::DestroyContext();
     }
 
-    void build_gui() {
+    void build_gui(RenderManager& render_manager) {
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
 
         ImGui::Begin("Cool window");
         ImGui::Text("Text of cool window");
+        if (const std::optional<float> progress = render_manager.return_render_progress()) {
+            ImGui::Text("Progress: %.1f%%", *progress * 100.0f);
+        } else {
+            ImGui::Text("Progress: unavailable");
+        }
         ImGui::End();
 
         ImGui::Render();
@@ -138,10 +143,12 @@ void process_events(Sdl3& sdl3) {
         ImGui_ImplSDL3_ProcessEvent(&event);
 
         // Quit requested
-        if (event.type == SDL_EVENT_QUIT)
+        if (event.type == SDL_EVENT_QUIT) {
             running = false;
-        if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(sdl3.window))
+        }
+        if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(sdl3.window)) {
             running = false;
+        }
     }
 }
 
@@ -161,7 +168,7 @@ int gui_main() {
     iteration_settings.height = height;
     iteration_settings.center_x = -0.75;
     iteration_settings.center_y = 0.0;
-    iteration_settings.max_iterations = 1000;
+    iteration_settings.max_iterations = 100000;
     iteration_settings.scale = 0.004;
 
     ColorSettings color_settings;
@@ -169,19 +176,21 @@ int gui_main() {
     color_settings.rotation = 0.0;
     color_settings.smooth = true;
 
-    render_manager.submit_job(iteration_settings, color_settings);
+    render_manager.priority_submit_task(iteration_settings, color_settings);
 
     // Main application loop
     while (running) {
         process_events(sdl3);
 
-        std::optional<std::vector<Rgb8>> result = render_manager.request_result();
+        std::optional<RenderManager::Result> result = render_manager.priority_return_result();
         if (result.has_value()) {
-            image = std::move(*result);
-            sdl3.update_texture(image, width, height);
+            if (result->iteration_settings == iteration_settings && result->color_settings == color_settings) {
+                image = std::move(result->image);
+                sdl3.update_texture(image, width, height);
+            }
         }
 
-        imgui.build_gui();
+        imgui.build_gui(render_manager);
 
         // Render image then gui
         sdl3.render_texture();

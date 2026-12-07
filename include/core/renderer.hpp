@@ -19,7 +19,7 @@ struct IterationSettings {
     double scale;
     unsigned int max_iterations;
 
-    bool operator==(IterationSettings other) {
+    bool operator==(const IterationSettings& other) const {
         return width == other.width &&
             height == other.height &&
             center_x == other.center_x &&
@@ -33,6 +33,12 @@ struct ColorSettings {
     unsigned int density;
     double rotation; // Must be between 0.0 and 1.0
     bool smooth;
+
+    bool operator==(const ColorSettings& other) const {
+        return density == other.density &&
+            rotation == other.rotation &&
+            smooth == other.smooth;
+    }
 };
 
 struct IterationData {
