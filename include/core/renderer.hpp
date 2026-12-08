@@ -31,7 +31,7 @@ struct IterationSettings {
 
 struct ColorSettings {
     unsigned int density;
-    double rotation; // Must be between 0.0 and 1.0
+    float rotation; // Must be between 0.0 and 1.0
     bool smooth;
 
     bool operator==(const ColorSettings& other) const {
