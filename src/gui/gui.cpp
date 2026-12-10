@@ -14,14 +14,14 @@
 
 #include "core/render_manager.hpp"
 
-constexpr std::size_t default_width = 800;
-constexpr std::size_t default_height = 600;
+constexpr std::size_t DEFAULT_WIDTH = 800;
+constexpr std::size_t DEFAULT_HEIGHT = 600;
 
 bool running = true;
 
 class Sdl3 {
-    std::size_t texture_width = default_width;
-    std::size_t texture_height = default_height;
+    std::size_t texture_width = DEFAULT_WIDTH;
+    std::size_t texture_height = DEFAULT_HEIGHT;
 
     SDL_Texture *texture = nullptr;
 
@@ -34,7 +34,7 @@ public:
             throw std::runtime_error(std::format("Error: SDL_Init(): {}", SDL_GetError()));
         }
 
-        window = SDL_CreateWindow("Mandelbrot Renderer", default_width, default_height, SDL_WINDOW_RESIZABLE);
+        window = SDL_CreateWindow("Mandelbrot Renderer", DEFAULT_WIDTH, DEFAULT_HEIGHT, SDL_WINDOW_RESIZABLE);
         if (window == nullptr) {
             throw std::runtime_error(std::format("Error: SDL_CreateWindow: {}", SDL_GetError()));
         }
@@ -44,7 +44,7 @@ public:
             throw std::runtime_error(std::format("Error: SDL_CreateRenderer: {}", SDL_GetError()));
         }
 
-        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, default_width, default_height);
+        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, DEFAULT_WIDTH, DEFAULT_HEIGHT);
         if (texture == nullptr) {
             throw std::runtime_error(std::format("Error: SDL_CreateTexture: {}", SDL_GetError()));
         }
@@ -56,24 +56,24 @@ public:
         SDL_Quit();
     }
 
-    void update_texture(const std::vector<Rgb8>& image, unsigned int width, unsigned int default_height) {
-        if (image.size() != width * default_height) {
+    void update_texture(const std::vector<Rgb8>& image, std::size_t width, std::size_t height) {
+        if (image.size() != width * height) {
             throw std::out_of_range(std::format(
-                "Error: update_texture: image size ({}) and provided image dimensions (width: {}, default_height: {}) don't match.",
+                "Error: update_texture: image size ({}) and provided image dimensions (width: {}, height: {}) don't match.",
                 image.size(),
-                width, default_height
+                width, height
             ));
         }
 
-        if (width != texture_width || default_height != texture_height) {
+        if (width != texture_width || height != texture_height) {
             SDL_DestroyTexture(texture);
-            texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, width, default_height);
+            texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, width, height);
             if (texture == nullptr) {
                 throw std::runtime_error(std::format("Error: SDL_CreateTexture: {}", SDL_GetError()));
             }
 
             texture_width = width;
-            texture_height = default_height;
+            texture_height = height;
         }
 
         if (!SDL_UpdateTexture(texture, nullptr, image.data(), texture_width * sizeof(Rgb8))) {
@@ -81,8 +81,8 @@ public:
         };
     }
 
-    void render_texture() {
-        if (!SDL_RenderTexture(renderer, texture, nullptr, nullptr)) {
+    void render_texture(const SDL_FRect& dstrect) {
+        if (!SDL_RenderTexture(renderer, texture, nullptr, &dstrect)) {
             throw std::runtime_error(std::format("Error: SDL_RenderTexture: {}", SDL_GetError()));
         }
     }
@@ -137,9 +137,104 @@ public:
     }
 };
 
+class ImageHandler {
+    IterationSettings image_iteration_settings{
+        DEFAULT_WIDTH,
+        DEFAULT_HEIGHT,
+        -0.75,
+        0.0,
+        0.004,
+        1000
+    };
+    ColorSettings image_color_settings{
+        100,
+        0.0f,
+        true
+    };
+    std::vector<Rgb8> image;
+
+    IterationSettings current_iteration_settings{
+        DEFAULT_WIDTH,
+        DEFAULT_HEIGHT,
+        -0.75,
+        0.0,
+        0.004,
+        1000
+    };
+    ColorSettings current_color_settings{
+        100,
+        0.0f,
+        true
+    };
+    bool render_needed;
+public:
+    ImageHandler(RenderManager& render_manager) : image(DEFAULT_WIDTH * DEFAULT_HEIGHT, {0, 0, 0}) {
+        render_manager.priority_submit_task(current_iteration_settings, current_color_settings);
+    }
+
+    void update_size(std::size_t width, std::size_t height) {
+        if (width != current_iteration_settings.width || height != current_iteration_settings.height) {
+            current_iteration_settings.width = width;
+            current_iteration_settings.height = height;
+            render_needed = true;
+        }
+    }
+
+    void update_position(int x_offset, int y_offset) {
+        if (x_offset || y_offset) {
+            current_iteration_settings.center_x += x_offset;
+            current_iteration_settings.center_y += y_offset;
+            render_needed = true;
+        }
+    }
+
+    void update_size(float scale_multiplier, float mouse_x, float mouse_y) {
+        if (scale_multiplier) {
+            current_iteration_settings.center_x += (mouse_x - current_iteration_settings.width / 2.0f) * current_iteration_settings.scale * (1.0f - scale_multiplier);
+            current_iteration_settings.center_y += (mouse_y - current_iteration_settings.height / 2.0f) * current_iteration_settings.scale * (1.0f - scale_multiplier);
+            current_iteration_settings.scale *= scale_multiplier;
+            render_needed = true;
+        }
+    }
+
+    void render_image(Sdl3& sdl3, RenderManager& render_manager) {
+        if (render_needed) {
+            render_manager.priority_submit_task(current_iteration_settings, current_color_settings);
+            render_needed = false;
+        }
+
+        std::optional<RenderManager::Result> result = render_manager.priority_return_result();
+        if (result.has_value()) {
+            if (result->iteration_settings == current_iteration_settings && result->color_settings == current_color_settings) {
+                image = std::move(result->image);
+                image_iteration_settings = result->iteration_settings;
+                image_color_settings = result->color_settings;
+                sdl3.update_texture(image, image_iteration_settings.width, image_iteration_settings.height);
+            }
+        }
+
+        float zoom = image_iteration_settings.scale / current_iteration_settings.scale;
+        float rect_width = image_iteration_settings.width * zoom;
+        float rect_height = image_iteration_settings.height * zoom;
+        float x_offset = (current_iteration_settings.center_x - image_iteration_settings.center_x) / image_iteration_settings.scale;
+        float y_offset = (current_iteration_settings.center_y - image_iteration_settings.center_y) / image_iteration_settings.scale;
+        float rect_x = (rect_width - current_iteration_settings.width) / -2.0f - x_offset * zoom;
+        float rect_y = (rect_height - current_iteration_settings.height) / -2.0f - y_offset * zoom;
+
+        SDL_FRect dstrect{
+            rect_x,
+            rect_y,
+            rect_width,
+            rect_height
+        };
+
+        sdl3.render_texture(dstrect);
+    }
+};
+
 class InputHandler {
 public:
-    void process_event(const SDL_Event& event, bool capture_mouse, bool capture_keyboard) {
+    void process_event(const SDL_Event& event, bool capture_mouse, bool capture_keyboard, ImageHandler& image_handler) {
         switch (event.type) {
             case SDL_EVENT_MOUSE_BUTTON_DOWN: {
                 if (capture_mouse) return;
@@ -155,6 +250,11 @@ public:
             }
             case SDL_EVENT_MOUSE_WHEEL: {
                 if (capture_mouse) return;
+                if (event.wheel.y > 0) {
+                    image_handler.update_size(0.8f, event.wheel.mouse_x, event.wheel.mouse_y);
+                } else if (event.wheel.y < 0) {
+                    image_handler.update_size(1.25f, event.wheel.mouse_x, event.wheel.mouse_y);
+                }
                 break;
             }
             case SDL_EVENT_KEY_DOWN: {
@@ -174,45 +274,21 @@ int gui_main() {
     ImGuiInterface imgui(sdl3);
     RenderManager render_manager;
     InputHandler input_handler;
-
-    // Create blank image
-    std::size_t image_width = default_width;
-    std::size_t image_height = default_height;
-    std::vector<Rgb8> image(image_width * image_height, {0, 0, 0});
-    sdl3.update_texture(image, image_width, image_height);
-
-    // Initial image settings
-    IterationSettings iteration_settings;
-    iteration_settings.width = default_width;
-    iteration_settings.height = default_height;
-    iteration_settings.center_x = -0.75;
-    iteration_settings.center_y = 0.0;
-    iteration_settings.max_iterations = 1000;
-    iteration_settings.scale = 0.004;
-
-    ColorSettings color_settings;
-    color_settings.density = 100;
-    color_settings.rotation = 0.0f;
-    color_settings.smooth = true;
-
-    render_manager.priority_submit_task(iteration_settings, color_settings);
+    ImageHandler image_handler(render_manager);
 
     // Main application loop
     while (running) {
         // Handle events
-        bool rerender_requested = false;
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event); // Handle ImGui events
 
             const ImGuiIO& io = ImGui::GetIO();
 
-            input_handler.process_event(event, io.WantCaptureMouse, io.WantCaptureKeyboard);
+            input_handler.process_event(event, io.WantCaptureMouse, io.WantCaptureKeyboard, image_handler);
 
             if (event.type == SDL_EVENT_WINDOW_RESIZED) {
-                iteration_settings.width = event.window.data1;
-                iteration_settings.height = event.window.data2;
-                rerender_requested = true;
+                image_handler.update_size(event.window.data1, event.window.data2);
             }
     
             // Quit requested
@@ -224,27 +300,11 @@ int gui_main() {
             }
         }
 
-        // Request a new render if needed
-        if (rerender_requested) {
-            render_manager.priority_submit_task(iteration_settings, color_settings);
-        }
-
-        // Retrieve render result and update texture
-        std::optional<RenderManager::Result> result = render_manager.priority_return_result();
-        if (result.has_value()) {
-            if (result->iteration_settings == iteration_settings && result->color_settings == color_settings) {
-                image = std::move(result->image);
-                image_width = result->iteration_settings.width;
-                image_height = result->iteration_settings.height;
-                sdl3.update_texture(image, image_width, image_height);
-            }
-        }
-
         // Build gui
         imgui.build_gui(render_manager);
 
         // Render image then gui
-        sdl3.render_texture();
+        image_handler.render_image(sdl3, render_manager);
         imgui.render_gui(sdl3);
 
         // Present frame
