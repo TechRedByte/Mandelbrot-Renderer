@@ -67,3 +67,24 @@ A new chapter in the life of the renderer
 - Add arbitrary-precision arithmetic to enable extremely deep zooming
 - Implement perturbation theory and optimize it with SIMD for further performance
 - Add headless image and possibly video rendering
+
+## 12.12.2026
+
+### What I did
+
+- Completely restarted the project because the old implementation had become too messy, and separating its different components would have been increasingly difficult
+- Set up the new project with SDL3 (for window and texture handling) and Dear ImGui (for the GUI)
+- Created the basic core and GUI structure, separating responsibilities to make the code easier to maintain and extend
+- Created a basic GUI window displaying the Mandelbrot fractal in the background, with a temporary ImGui test window
+- Moved Mandelbrot generation to a separate thread to prevent it from blocking the main thread
+
+### Chalenges
+
+- Had to put a lot of thought into how the different components should communicate with each other, including what data they should return and how responsibilities should be divided
+
+### Next up
+
+- Split gui.cpp into smaller, more manageable units
+- Finish implementing user interactions (resizing, zooming, and panning)
+- Implement smooth zoom animations
+- Create the foundation of the main interface

@@ -12,7 +12,6 @@ Contributions, ideas, and feedback would make my day. ☺️
 
 - Mandelbrot fractal rendering
 - Resizable window
-- Panning
 - Zooming
 
 ## Planned Features
