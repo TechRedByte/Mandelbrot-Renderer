@@ -8,6 +8,7 @@
 #include <deque>
 #include <mutex>
 
+#include "core/pixelformats.hpp"
 #include "core/renderer.hpp"
 
 class RenderManager {

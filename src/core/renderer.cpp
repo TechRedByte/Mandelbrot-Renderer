@@ -6,6 +6,8 @@
 
 #include "core/renderer.hpp"
 
+#include "core/pixelformats.hpp"
+
 const std::vector<Rgb8> GRAY_SCALE {
     {0, 0, 0},
     {255, 255, 255}

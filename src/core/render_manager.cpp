@@ -6,6 +6,7 @@
 
 #include "core/render_manager.hpp"
 
+#include "core/pixelformats.hpp"
 #include "core/renderer.hpp"
 
 RenderManager::RenderManager() : thread([this](std::stop_token stop_token) {manager_main_thread(stop_token);}) {}

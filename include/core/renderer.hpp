@@ -5,11 +5,7 @@
 #include <cstddef>
 #include <atomic>
 
-struct Rgb8 {
-    std::uint8_t r;
-    std::uint8_t g;
-    std::uint8_t b;
-};
+#include "pixelformats.hpp"
 
 struct IterationSettings {
     std::size_t width;
