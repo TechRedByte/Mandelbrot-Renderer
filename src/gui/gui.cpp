@@ -46,6 +46,7 @@ class ImageHandler {
         0.0f,
         true
     };
+
     bool render_needed;
 public:
     ImageHandler(RenderManager& render_manager) : image(DEFAULT_WIDTH * DEFAULT_HEIGHT, {0, 0, 0}) {
@@ -62,8 +63,8 @@ public:
 
     void update_position(int x_offset, int y_offset) {
         if (x_offset || y_offset) {
-            current_iteration_settings.center_x += x_offset;
-            current_iteration_settings.center_y += y_offset;
+            current_iteration_settings.center_x -= x_offset * current_iteration_settings.scale;
+            current_iteration_settings.center_y -= y_offset * current_iteration_settings.scale;
             render_needed = true;
         }
     }
@@ -113,19 +114,22 @@ public:
 };
 
 class InputHandler {
+    bool dragging = false;
 public:
     void process_event(const SDL_Event& event, bool capture_mouse, bool capture_keyboard, ImageHandler& image_handler) {
         switch (event.type) {
             case SDL_EVENT_MOUSE_BUTTON_DOWN: {
                 if (capture_mouse) return;
+                dragging = true;
                 break;
             }
             case SDL_EVENT_MOUSE_BUTTON_UP: {
-                if (capture_mouse) return;
+                dragging = false;
                 break;
             }
             case SDL_EVENT_MOUSE_MOTION: {
-                if (capture_mouse) return;
+                if (!dragging) return;
+                image_handler.update_position(event.motion.xrel, event.motion.yrel);
                 break;
             }
             case SDL_EVENT_MOUSE_WHEEL: {
@@ -178,14 +182,13 @@ int gui_main() {
             }
         }
 
-        // Build gui
         imgui.build_gui(render_manager);
 
-        // Render image then gui
+        sdl3.render_clear();
+
         image_handler.render_image(sdl3, render_manager);
         imgui.render_gui(sdl3);
 
-        // Present frame
         sdl3.render_present();
     }
     return 0;

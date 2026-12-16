@@ -60,6 +60,11 @@ void Sdl3::update_texture(const std::vector<Rgb8>& image, std::size_t width, std
     };
 }
 
+void Sdl3::render_clear() {
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+}
+
 void Sdl3::render_texture(const SDL_FRect& dstrect) {
     if (!SDL_RenderTexture(renderer, texture, nullptr, &dstrect)) {
         throw std::runtime_error(std::format("Error: SDL_RenderTexture: {}", SDL_GetError()));
