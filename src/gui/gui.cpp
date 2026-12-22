@@ -31,7 +31,7 @@ class ImageHandler {
         0.0f,
         true
     };
-    std::vector<Rgb8> image;
+    Sdl3Texture texture;
 
     IterationSettings current_iteration_settings{
         DEFAULT_WIDTH,
@@ -47,9 +47,9 @@ class ImageHandler {
         true
     };
 
-    bool render_needed;
+    bool render_needed = false;
 public:
-    ImageHandler(RenderManager& render_manager) : image(DEFAULT_WIDTH * DEFAULT_HEIGHT, {0, 0, 0}) {
+    ImageHandler(Sdl3& sdl3, RenderManager& render_manager) : texture(sdl3.renderer, std::vector<Rgb8>((DEFAULT_WIDTH * DEFAULT_HEIGHT), {0, 0, 0}), DEFAULT_WIDTH, DEFAULT_HEIGHT) {
         render_manager.priority_submit_task(current_iteration_settings, current_color_settings);
     }
 
@@ -87,10 +87,9 @@ public:
         std::optional<RenderManager::Result> result = render_manager.priority_return_result();
         if (result.has_value()) {
             if (result->iteration_settings == current_iteration_settings && result->color_settings == current_color_settings) {
-                image = std::move(result->image);
+                texture.update_texture(result->image, result->iteration_settings.width, result->iteration_settings.height);
                 image_iteration_settings = result->iteration_settings;
                 image_color_settings = result->color_settings;
-                sdl3.update_texture(image, image_iteration_settings.width, image_iteration_settings.height);
             }
         }
 
@@ -102,14 +101,14 @@ public:
         float rect_x = (rect_width - current_iteration_settings.width) / -2.0f - x_offset * zoom;
         float rect_y = (rect_height - current_iteration_settings.height) / -2.0f - y_offset * zoom;
 
-        SDL_FRect dstrect{
+        texture.dstrect = {
             rect_x,
             rect_y,
             rect_width,
             rect_height
         };
 
-        sdl3.render_texture(dstrect);
+        sdl3.render_texture(texture);
     }
 };
 
@@ -158,7 +157,7 @@ int gui_main() {
     ImGuiInterface imgui(sdl3);
     RenderManager render_manager;
     InputHandler input_handler;
-    ImageHandler image_handler(render_manager);
+    ImageHandler image_handler(sdl3, render_manager);
 
     // Main application loop
     while (running) {
