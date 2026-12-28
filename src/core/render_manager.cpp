@@ -37,6 +37,7 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
                 priority = false;
             }
         }
+        auto start_time = std::chrono::steady_clock::now();
         if (priority) {
             priority_rendering.store(true);
             if (priority_cache.valid && current_task.iteration_settings == priority_cache.iteration_settings) {
@@ -76,6 +77,9 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
                 std::move(image)
             );
             priority_rendering.store(false);
+
+            auto current_time = std::chrono::steady_clock::now();
+            priority_last_render_time = std::chrono::duration<float>(current_time - start_time).count();
         } else {
             std::lock_guard<std::mutex> lock(queue_result_mutex);
 
@@ -119,6 +123,10 @@ std::optional<float> RenderManager::priority_return_render_progress() {
     } else {
         return {};
     }
+}
+
+float RenderManager::priority_return_last_render_time() {
+    return priority_last_render_time;
 }
 
 void RenderManager::queue_submit_task(const IterationSettings& iteration_settings, const ColorSettings& color_settings) {

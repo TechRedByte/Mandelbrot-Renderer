@@ -47,9 +47,16 @@ void ImGuiInterface::build_gui() {
     ImGui::Text("Imaginary: %.3e", input.y);
     ImGui::Text("Scale:     %.3e", input.scale);
     if (input.rendering_progress) {
-        ImGui::Text("Render Progress: %u%%", static_cast<unsigned int>(*input.rendering_progress * 100.0f));
+        ImGui::Text("Render progress: %u%%", static_cast<unsigned int>(*input.rendering_progress * 100.0f));
     } else {
-        ImGui::Text("Render Progress: ---");
+        ImGui::Text("Render progress: ---");
+    }
+    if (input.last_render_time == -1.0f) {
+        ImGui::Text("Last render took: ---");
+    } else if (input.last_render_time >= 1.0f) {
+        ImGui::Text("Last render took: %.1fs", input.last_render_time);
+    } else {
+        ImGui::Text("Last render took: %.0fms", input.last_render_time * 1000);
     }
     ImGui::End();
 

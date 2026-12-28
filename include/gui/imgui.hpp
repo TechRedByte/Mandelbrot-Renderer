@@ -10,6 +10,7 @@ struct ImGuiInput {
     double scale;
 
     std::optional<float> rendering_progress;
+    float last_render_time;
 };
 
 class ImGuiInterface {

@@ -41,6 +41,7 @@ private:
     IterationCache priority_cache;
     std::atomic<float> priority_render_progress{0.0f};
     std::atomic<bool> priority_rendering{false};
+    float priority_last_render_time = -1.0f;
 
     std::deque<RenderTask> queue_tasks;
     std::deque<Result> queue_results;
@@ -58,6 +59,7 @@ public:
     void priority_submit_task(const IterationSettings& iteration_settings, const ColorSettings& color_settings);
     std::optional<Result> priority_return_result();
     std::optional<float> priority_return_render_progress();
+    float priority_return_last_render_time();
     
     void queue_submit_task(const IterationSettings& iteration_settings, const ColorSettings& color_settings);
     bool queue_result_available();
