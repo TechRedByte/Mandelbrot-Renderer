@@ -94,7 +94,7 @@ public:
                 texture.update_texture(result->image, result->iteration_settings.width, result->iteration_settings.height);
                 image_iteration_settings = result->iteration_settings;
                 image_color_settings = result->color_settings;
-                imgui_input.last_render_time = render_manager.priority_return_last_render_time();
+                imgui_input.last_render_time = result->render_time;
             }
         }
 
