@@ -9,7 +9,7 @@
 
 #include "gui/imgui.hpp"
 
-ImGuiInterface::ImGuiInterface(const Sdl3& sdl3) {
+ImGuiInterface::ImGuiInterface(const Sdl3& sdl3, ImGuiInput& input_ref) : input(input_ref) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
 
@@ -37,17 +37,19 @@ ImGuiInterface::ImGuiCapture ImGuiInterface::process_event(const SDL_Event& even
     };
 }
 
-void ImGuiInterface::build_gui(RenderManager& render_manager) {
+void ImGuiInterface::build_gui() {
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
 
-    ImGui::Begin("Cool window");
-    ImGui::Text("Text of cool window");
-    if (const std::optional<float> progress = render_manager.return_render_progress()) {
-        ImGui::Text("Progress: %.1f%%", *progress * 100.0f);
+    ImGui::Begin("Info");
+    ImGui::Text("Real:      %.3e", input.x);
+    ImGui::Text("Imaginary: %.3e", input.y);
+    ImGui::Text("Scale:     %.3e", input.scale);
+    if (input.rendering_progress) {
+        ImGui::Text("Render Progress: %u%%", static_cast<unsigned int>(*input.rendering_progress * 100.0f));
     } else {
-        ImGui::Text("Progress: unavailable");
+        ImGui::Text("Render Progress: ---");
     }
     ImGui::End();
 

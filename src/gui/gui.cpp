@@ -18,6 +18,8 @@ constexpr std::size_t DEFAULT_HEIGHT = 600;
 bool running = true;
 
 class ImageHandler {
+    ImGuiInput& imgui_input;
+
     IterationSettings image_iteration_settings{
         DEFAULT_WIDTH,
         DEFAULT_HEIGHT,
@@ -49,7 +51,9 @@ class ImageHandler {
 
     bool render_needed = false;
 public:
-    ImageHandler(Sdl3& sdl3, RenderManager& render_manager) : texture(sdl3.renderer, std::vector<Rgb8>((DEFAULT_WIDTH * DEFAULT_HEIGHT), {0, 0, 0}), DEFAULT_WIDTH, DEFAULT_HEIGHT) {
+    ImageHandler(Sdl3& sdl3, RenderManager& render_manager, ImGuiInput& input_ref) :
+    texture(sdl3.renderer, std::vector<Rgb8>((DEFAULT_WIDTH * DEFAULT_HEIGHT), {0, 0, 0}), DEFAULT_WIDTH, DEFAULT_HEIGHT),
+    imgui_input(input_ref) {
         render_manager.priority_submit_task(current_iteration_settings, current_color_settings);
     }
 
@@ -108,6 +112,17 @@ public:
             rect_height
         };
 
+        // Update ImGui
+        imgui_input.x = current_iteration_settings.center_x;
+        imgui_input.y = current_iteration_settings.center_y;
+        imgui_input.scale = current_iteration_settings.scale;
+        std::optional<float> progress = render_manager.priority_return_render_progress();
+        if (progress) {
+            imgui_input.rendering_progress.emplace(*progress);
+        } else {
+            imgui_input.rendering_progress.reset();
+        }
+
         sdl3.render_texture(texture);
     }
 };
@@ -153,11 +168,12 @@ public:
 };
 
 int gui_main() {
+    ImGuiInput imgui_input;
     Sdl3 sdl3(DEFAULT_WIDTH, DEFAULT_HEIGHT);
-    ImGuiInterface imgui(sdl3);
+    ImGuiInterface imgui(sdl3, imgui_input);
     RenderManager render_manager;
     InputHandler input_handler;
-    ImageHandler image_handler(sdl3, render_manager);
+    ImageHandler image_handler(sdl3, render_manager, imgui_input);
 
     // Main application loop
     while (running) {
@@ -181,7 +197,7 @@ int gui_main() {
             }
         }
 
-        imgui.build_gui(render_manager);
+        imgui.build_gui();
 
         sdl3.render_clear();
 

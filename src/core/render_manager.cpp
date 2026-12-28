@@ -37,28 +37,29 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
                 priority = false;
             }
         }
-        rendering.store(true);
         if (priority) {
+            priority_rendering.store(true);
             if (priority_cache.valid && current_task.iteration_settings == priority_cache.iteration_settings) {
                 iteration_data = priority_cache.iteration_data;
-                render_progress.store(1.0f, std::memory_order_relaxed);
+                priority_render_progress.store(1.0f, std::memory_order_relaxed);
             } else {
-                render_progress.store(0.0f, std::memory_order_relaxed);
-                iteration_data = calculate_iterations(current_task.iteration_settings, &render_progress);
-                render_progress.store(1.0f, std::memory_order_relaxed);
+                priority_render_progress.store(0.0f, std::memory_order_relaxed);
+                iteration_data = calculate_iterations(current_task.iteration_settings, &priority_render_progress);
+                priority_render_progress.store(1.0f, std::memory_order_relaxed);
 
                 priority_cache.iteration_settings = current_task.iteration_settings;
                 priority_cache.iteration_data = iteration_data;
                 priority_cache.valid = true;
             }
         } else {
+            queue_rendering.store(true);
             if (queue_cache.valid && current_task.iteration_settings == queue_cache.iteration_settings) {
                 iteration_data = queue_cache.iteration_data;
-                render_progress.store(1.0f, std::memory_order_relaxed);
+                queue_render_progress.store(1.0f, std::memory_order_relaxed);
             } else {
-                render_progress.store(0.0f, std::memory_order_relaxed);
-                iteration_data = calculate_iterations(current_task.iteration_settings, &render_progress);
-                render_progress.store(1.0f, std::memory_order_relaxed);
+                queue_render_progress.store(0.0f, std::memory_order_relaxed);
+                iteration_data = calculate_iterations(current_task.iteration_settings, &queue_render_progress);
+                queue_render_progress.store(1.0f, std::memory_order_relaxed);
 
                 queue_cache.iteration_settings = current_task.iteration_settings;
                 queue_cache.iteration_data = iteration_data;
@@ -74,6 +75,7 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
                 current_task.color_settings,
                 std::move(image)
             );
+            priority_rendering.store(false);
         } else {
             std::lock_guard<std::mutex> lock(queue_result_mutex);
 
@@ -82,8 +84,8 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
                 current_task.color_settings,
                 std::move(image)
             );
+            queue_rendering.store(false);
         }
-        rendering.store(false);
     }
 }
 
@@ -106,6 +108,14 @@ std::optional<RenderManager::Result> RenderManager::priority_return_result() {
         Result temp_result = std::move(*priority_result);
         priority_result.reset();
         return temp_result;
+    } else {
+        return {};
+    }
+}
+
+std::optional<float> RenderManager::priority_return_render_progress() {
+    if (priority_rendering) {
+        return priority_render_progress.load(std::memory_order_relaxed);
     } else {
         return {};
     }
@@ -139,9 +149,9 @@ std::optional<RenderManager::Result> RenderManager::queue_return_result() {
     }
 }
 
-std::optional<float> RenderManager::return_render_progress() {
-    if (rendering) {
-        return render_progress.load(std::memory_order_relaxed);
+std::optional<float> RenderManager::queue_return_render_progress() {
+    if (queue_rendering) {
+        return queue_render_progress.load(std::memory_order_relaxed);
     } else {
         return {};
     }

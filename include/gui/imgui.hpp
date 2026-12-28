@@ -1,19 +1,28 @@
-# pragma once
+#pragma once
 
-#include "core/render_manager.hpp"
+#include <optional>
 
 #include "gui/sdl3.hpp"
 
+struct ImGuiInput {
+    double x;
+    double y;
+    double scale;
+
+    std::optional<float> rendering_progress;
+};
+
 class ImGuiInterface {
+    ImGuiInput& input;
 public:
     struct ImGuiCapture {
         bool want_capture_mouse;
         bool want_capture_keyboard;
     };
 
-    ImGuiInterface(const Sdl3& sdl3);
+    ImGuiInterface(const Sdl3& sdl3, ImGuiInput& input);
     ~ImGuiInterface();
     ImGuiCapture process_event(const SDL_Event& event);
-    void build_gui(RenderManager& render_manager);
+    void build_gui();
     void render_gui(Sdl3& sdl3);
 };

@@ -39,14 +39,15 @@ private:
     std::optional<Result> priority_result;
     std::mutex priority_result_mutex;
     IterationCache priority_cache;
+    std::atomic<float> priority_render_progress{0.0f};
+    std::atomic<bool> priority_rendering{false};
 
     std::deque<RenderTask> queue_tasks;
     std::deque<Result> queue_results;
     std::mutex queue_result_mutex;
     IterationCache queue_cache;
-
-    std::atomic<float> render_progress{0.0f};
-    std::atomic<bool> rendering{false};
+    std::atomic<float> queue_render_progress{0.0f};
+    std::atomic<bool> queue_rendering{false};
 
     void manager_main_thread(std::stop_token stop_token);
 
@@ -56,10 +57,10 @@ public:
 
     void priority_submit_task(const IterationSettings& iteration_settings, const ColorSettings& color_settings);
     std::optional<Result> priority_return_result();
+    std::optional<float> priority_return_render_progress();
     
     void queue_submit_task(const IterationSettings& iteration_settings, const ColorSettings& color_settings);
     bool queue_result_available();
     std::optional<Result> queue_return_result();
-
-    std::optional<float> return_render_progress();
+    std::optional<float> queue_return_render_progress();
 };
