@@ -14,8 +14,8 @@ RenderManager::RenderManager() : thread([this](std::stop_token stop_token) {mana
 void RenderManager::manager_main_thread(std::stop_token stop_token) {
     while (!stop_token.stop_requested()) {
         RenderTask current_task;
-        bool priority;
         std::vector<IterationData> iteration_data;
+        bool priority;
         {
             std::unique_lock<std::mutex> lock(task_mutex);
 
@@ -39,7 +39,7 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
         }
         auto start_time = std::chrono::steady_clock::now();
         if (priority) {
-            priority_rendering.store(true);
+            priority_rendering.store(true, std::memory_order_relaxed);
             if (priority_cache.valid && current_task.iteration_settings == priority_cache.iteration_settings) {
                 iteration_data = priority_cache.iteration_data;
                 priority_render_progress.store(1.0f, std::memory_order_relaxed);
@@ -53,7 +53,7 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
                 priority_cache.valid = true;
             }
         } else {
-            queue_rendering.store(true);
+            queue_rendering.store(true, std::memory_order_relaxed);
             if (queue_cache.valid && current_task.iteration_settings == queue_cache.iteration_settings) {
                 iteration_data = queue_cache.iteration_data;
                 queue_render_progress.store(1.0f, std::memory_order_relaxed);
@@ -67,19 +67,23 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
                 queue_cache.valid = true;
             }
         }
+
         std::vector<Rgb8> image = colorize(iteration_data, current_task.color_settings);
+
         if (priority) {
             std::lock_guard<std::mutex> lock(priority_result_mutex);
 
             priority_result.emplace(
                 current_task.iteration_settings,
                 current_task.color_settings,
-                std::move(image)
+                std::move(image),
+                std::move(iteration_data)
             );
-            priority_rendering.store(false);
 
             auto current_time = std::chrono::steady_clock::now();
             priority_result->render_time = std::chrono::duration<float>(current_time - start_time).count();
+
+            priority_rendering.store(false, std::memory_order_relaxed);
         } else {
             std::lock_guard<std::mutex> lock(queue_result_mutex);
 
@@ -88,7 +92,7 @@ void RenderManager::manager_main_thread(std::stop_token stop_token) {
                 current_task.color_settings,
                 std::move(image)
             );
-            queue_rendering.store(false);
+            queue_rendering.store(false, std::memory_order_relaxed);
         }
     }
 }

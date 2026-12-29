@@ -46,7 +46,12 @@ void ImGuiInterface::build_gui() {
     ImGui::Text("Real:      %.3e", input.x);
     ImGui::Text("Imaginary: %.3e", input.y);
     ImGui::Text("Scale:     %.3e", input.scale);
-    if (input.rendering_progress) {
+    if (input.pixel_iteration) {
+        ImGui::Text("Pixel iteration: %u", input.pixel_iteration);
+    } else {
+        ImGui::Text("Pixel iteration: ---");
+    }
+        if (input.rendering_progress) {
         ImGui::Text("Render progress: %u%%", static_cast<unsigned int>(*input.rendering_progress * 100.0f));
     } else {
         ImGui::Text("Render progress: ---");

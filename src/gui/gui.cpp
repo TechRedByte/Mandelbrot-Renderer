@@ -34,6 +34,7 @@ class ImageHandler {
         true
     };
     Sdl3Texture texture;
+    std::vector<IterationData> iteration_data;
 
     IterationSettings current_iteration_settings{
         DEFAULT_WIDTH,
@@ -53,6 +54,7 @@ class ImageHandler {
 public:
     ImageHandler(Sdl3& sdl3, RenderManager& render_manager, ImGuiInput& input_ref) :
     texture(sdl3.renderer, std::vector<Rgb8>((DEFAULT_WIDTH * DEFAULT_HEIGHT), {0, 0, 0}), DEFAULT_WIDTH, DEFAULT_HEIGHT),
+    iteration_data((DEFAULT_WIDTH * DEFAULT_HEIGHT), {0, true, 0, true, 0.0}),
     imgui_input(input_ref) {
         render_manager.priority_submit_task(current_iteration_settings, current_color_settings);
     }
@@ -91,7 +93,8 @@ public:
         std::optional<RenderManager::Result> result = render_manager.priority_return_result();
         if (result.has_value()) {
             if (result->iteration_settings == current_iteration_settings && result->color_settings == current_color_settings) {
-                texture.update_texture(result->image, result->iteration_settings.width, result->iteration_settings.height);
+                texture.update_texture(std::move(result->image), result->iteration_settings.width, result->iteration_settings.height);
+                iteration_data = std::move(result->iteration_data);
                 image_iteration_settings = result->iteration_settings;
                 image_color_settings = result->color_settings;
                 imgui_input.last_render_time = result->render_time;
@@ -122,6 +125,15 @@ public:
             imgui_input.rendering_progress.emplace(*progress);
         } else {
             imgui_input.rendering_progress.reset();
+        }
+
+        float mouse_x;
+        float mouse_y;
+        SDL_GetMouseState(&mouse_x, &mouse_y);
+        if (iteration_data[static_cast<std::size_t>(mouse_y) * current_iteration_settings.width + static_cast<std::size_t>(mouse_x)].never_escaped_4) {
+            imgui_input.pixel_iteration.reset();
+        } else {
+            imgui_input.pixel_iteration.emplace(iteration_data[static_cast<std::size_t>(mouse_y) * current_iteration_settings.width + static_cast<std::size_t>(mouse_x)].escape_iteration_4);
         }
 
         sdl3.render_texture(texture);

@@ -8,9 +8,10 @@ struct ImGuiInput {
     double x;
     double y;
     double scale;
+    std::optional<unsigned int> pixel_iteration;
 
     std::optional<float> rendering_progress;
-    float last_render_time;
+    float last_render_time = -1.0f;
 };
 
 class ImGuiInterface {

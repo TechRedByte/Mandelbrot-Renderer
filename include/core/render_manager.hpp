@@ -17,6 +17,7 @@ public:
         IterationSettings iteration_settings;
         ColorSettings color_settings;
         std::vector<Rgb8> image;
+        std::vector<IterationData> iteration_data;
 
         float render_time = -1.0f;
     };
