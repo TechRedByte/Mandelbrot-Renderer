@@ -127,13 +127,20 @@ public:
             imgui_input.rendering_progress.reset();
         }
 
-        float mouse_x;
-        float mouse_y;
-        SDL_GetMouseState(&mouse_x, &mouse_y);
-        if (iteration_data[static_cast<std::size_t>(mouse_y) * current_iteration_settings.width + static_cast<std::size_t>(mouse_x)].never_escaped_4) {
-            imgui_input.pixel_iteration.reset();
+        float coord_x;
+        float coord_y;
+        SDL_GetMouseState(&coord_x, &coord_y);
+        coord_x += x_offset;
+        coord_y += y_offset;
+        if ((coord_x > 0 && coord_x < image_iteration_settings.width) && (coord_y > 0 && coord_y < image_iteration_settings.height)) {
+            IterationData& iteration_data_entry = iteration_data[static_cast<std::size_t>(coord_y) * image_iteration_settings.width + static_cast<std::size_t>(coord_x)];
+            if (iteration_data_entry.never_escaped_4) {
+                imgui_input.pixel_iteration.reset();
+            } else {
+                imgui_input.pixel_iteration.emplace(iteration_data_entry.escape_iteration_4);
+            }
         } else {
-            imgui_input.pixel_iteration.emplace(iteration_data[static_cast<std::size_t>(mouse_y) * current_iteration_settings.width + static_cast<std::size_t>(mouse_x)].escape_iteration_4);
+            imgui_input.pixel_iteration.reset();
         }
 
         sdl3.render_texture(texture);
