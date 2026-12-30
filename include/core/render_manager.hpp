@@ -61,7 +61,7 @@ public:
     void priority_submit_task(const IterationSettings& iteration_settings, const ColorSettings& color_settings);
     std::optional<Result> priority_return_result();
     std::optional<float> priority_return_render_progress();
-    
+
     void queue_submit_task(const IterationSettings& iteration_settings, const ColorSettings& color_settings);
     bool queue_result_available();
     std::optional<Result> queue_return_result();
