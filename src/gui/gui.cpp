@@ -67,7 +67,7 @@ public:
         }
     }
 
-    void update_position(int x_offset, int y_offset) {
+    void update_position(float x_offset, float y_offset) {
         if (x_offset || y_offset) {
             current_iteration_settings.center_x -= x_offset * current_iteration_settings.scale;
             current_iteration_settings.center_y -= y_offset * current_iteration_settings.scale;
